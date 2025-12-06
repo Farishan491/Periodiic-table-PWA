@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="fa">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>جدول تناوبی — تمرین</title>
+<link rel="manifest" href="manifest.json">
+<style>
+  :root{--bg:#fafafa;--card:#fff;--accent:#0b74de;}
+  body{font-family:Tahoma,Arial, sans-serif;direction:rtl;background:var(--bg);margin:0;padding:18px;color:#111}
+  header{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+  h1{margin:0;font-size:18px}
+  p{margin:6px 0 12px 0;color:#334}
+  .grid{display:grid;grid-template-columns:repeat(18,48px);gap:6px;justify-content:center}
+  .cell{width:48px;height:48px;background:var(--card);border-radius:8px;box-shadow:0 1px 3px rgba(0,0,0,0.08);display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative}
+  .cell.empty{background:transparent;box-shadow:none}
+  input.elinput{width:100%;height:100%;border:none;background:transparent;text-align:center;font-weight:600;font-size:13px;outline:none;padding:2px}
+  input.elinput.correct{background:#bff0c6}
+  input.elinput.wrong{background:#ffc6c6}
+  .fa-name{position:absolute;bottom:2px;left:4px;right:4px;font-size:10px;text-align:center;color:#033}
+  .small{font-size:12px;color:#666}
+  footer{margin-top:14px;color:#444;font-size:13px}
+  .controls{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;align-items:center}
+  button{background:var(--accent);color:white;border:none;padding:8px 10px;border-radius:8px;cursor:pointer}
+  .muted{background:#eee;color:#555;border:1px solid #ddd}
+  .hint{font-size:13px;color:#334;margin-bottom:8px}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>تمرین جدول تناوبی</h1>
+    <div class="small">اسم عنصر را تایپ کن — اگر درست بود نام فارسی نمایش داده می‌شود.</div>
+  </div>
+</header>
+
+<div class="controls">
+  <button id="clear">پاک‌سازی همه</button>
+  <button id="fill-hints" class="muted">نمایش راهنما (نمونه)</button>
+  <div style="flex:1"></div>
+  <button id="installBtn" class="muted" style="display:none">نصب</button>
+</div>
+
+<p class="hint">برای هر خانه‌ای که علامت «؟» دارد تایپ کن. وقتی درست شد: سلول سبز شده و نام فارسیِ عنصر زیرِ آن نمایش داده می‌شود.</p>
+
+<div class="grid" id="ptable" aria-hidden="false"></div>
+
+<footer>
+  اگر این فایل را مستقیم باز می‌کنی (file://) سرویس‌ورکر ثبت نمی‌شود — اما عملکرد تایپ/درست/غلط و نمایش نام فارسی کار می‌کند. برای نصب واقعی اپ بهتر است فایل‌ها را روی HTTPS آپلود کنی (مثلاً GitHub Pages) — راهنما در پایین صفحه.
+</footer>
+
+<script>
+// --- دادهٔ جدول (ترتیب قرارگیری در layout کلاسیک) ---
+// برای هر سلول: نماد شیمیایی یا "" برای جای خالی
+const layout = [
+"H", "","", "","", "","", "","", "","", "","", "","", "","", "","", "","He",
+"Li","Be","","","","","","","","","","","","B","C","N","O","F","Ne",
+"Na","Mg","","","","","","","","","","","","Al","Si","P","S","Cl","Ar",
+"K","Ca","Sc","Ti","V","Cr","Mn","Fe","Co","Ni","Cu","Zn","Ga","Ge","As","Se","Br","Kr",
+"Rb","Sr","Y","Zr","Nb","Mo","Tc","Ru","Rh","Pd","Ag","Cd","In","Sn","Sb","Te","I","Xe",
+"Cs","Ba","La","Hf","Ta","W","Re","Os","Ir","Pt","Au","Hg","Tl","Pb","Bi","Po","At","Rn",
+"Fr","Ra","Ac","Rf","Db","Sg","Bh","Hs","Mt","Ds","Rg","Cn","Nh","Fl","Mc","Lv","Ts","Og"
+];
+
+const names_fa = {
+  H: "هیدروژن", He: "هلیوم", Li: "لیتیم", Be: "بریلیم", B: "بور", C: "کربن", N: "نیتروژن", O: "اکسیژن", F: "فلوئور", Ne: "نئون",
+  Na: "سدیم", Mg: "منیزیم", Al: "آلومینیوم", Si: "سیلیسیوم", P: "فسفر", S: "گوگرد", Cl: "کلر", Ar: "آرگون",
+  K: "پتاسیم", Ca: "کلسیم", Sc: "اسکاندیوم", Ti: "تیتانیوم", V: "وانادیم", Cr: "کروم", Mn: "منگنز", Fe: "آهن", Co: "کبالت", Ni: "نیکل", Cu: "مس", Zn: "روی", Ga: "گالیوم", Ge: "ژرمانیوم", As: "آرسنیک", Se: "سلنیوم", Br: "برم", Kr: "کریپتون",
+  Rb: "روبیدیوم", Sr: "استرانتیوم", Y: "ایتریم", Zr: "زیرکونیوم", Nb: "نیوبیم", Mo: "مولیبدن", Tc: "تکنِتیوم", Ru: "روتنیوم", Rh: "رودیوم", Pd: "پالادیوم", Ag: "نقره", Cd: "کادمیوم", In: "ایندیم", Sn: "قلع", Sb: "آنتیموان", Te: "تلور", I: "ید", Xe: "زنون",
+  Cs: "سسیم", Ba: "باریم", La: "لانثان", Hf: "هافنیوم", Ta: "تانتال", W: "تنگستن", Re: "رنیوم", Os: "اسمانیوم", Ir: "ایریدیوم", Pt: "پلاتین", Au: "طلا", Hg: "جیوه", Tl: "تالیم", Pb: "سرب", Bi: "بیسموت", Po: "پولیونیوم", At: "آستاتین", Rn: "رادون",
+  Fr: "فرانسیوم", Ra: "رادیوم", Ac: "اکتینیم", Rf: "رادرفوردیم", Db: "دوبنیوم", Sg: "سبورگیم", Bh: "بوریم", Hs: "هاسیم", Mt: "میتنرینیوم", Ds: "دارمشتاتیوم", Rg: "رنتگنیوم", Cn: "کپرنیشیوم", Nh: "نیهونیم", Fl: "فلروویوم", Mc: "موسکویوم", Lv: "لیورموریوم", Ts: "تنسین", Og: "اوگانون"
+};
+
+const grid = document.getElementById('ptable');
+
+layout.forEach((sym, idx) => {
+  const cell = document.createElement('div');
+  cell.className = 'cell' + (sym? '' : ' empty');
+  if (!sym) { grid.appendChild(cell); return; }
+
+  const input = document.createElement('input');
+  input.className = 'elinput';
+  input.setAttribute('placeholder','؟');
+  input.setAttribute('aria-label','عنصر');
+  input.dataset.symbol = sym;
+
+  const faDiv = document.createElement('div');
+  faDiv.className = 'fa-name';
+  faDiv.style.display = 'none';
+  faDiv.textContent = '';
+
+  input.addEventListener('input', ()=>{
+    const val = input.value.trim().toLowerCase();
+    const correct = sym.toLowerCase();
+    if (val === '') {
+      input.classList.remove('correct','wrong');
+      faDiv.style.display = 'none';
+      return;
+    }
+    if (val === correct) {
+      input.classList.add('correct');
+      input.classList.remove('wrong');
+      const fa = names_fa[sym] || sym;
+      faDiv.textContent = fa;
+      faDiv.style.display = 'block';
+    } else {
+      input.classList.add('wrong');
+      input.classList.remove('correct');
+      faDiv.style.display = 'none';
+    }
+  });
+
+  input.addEventListener('dblclick', ()=>{ input.value = sym; input.dispatchEvent(new Event('input')); });
+
+  cell.appendChild(input);
+  cell.appendChild(faDiv);
+  grid.appendChild(cell);
+});
+
+document.getElementById('clear').addEventListener('click', ()=>{
+  document.querySelectorAll('input.elinput').forEach(i=>{
+    i.value=''; i.classList.remove('correct','wrong');
+    const fa = i.parentElement.querySelector('.fa-name'); if (fa) fa.style.display='none';
+  });
+});
+
+document.getElementById('fill-hints').addEventListener('click', ()=>{
+  const samples = ['H','He','Au','Ag','Fe','O','C'];
+  document.querySelectorAll('input.elinput').forEach(i=>{
+    if (samples.includes(i.dataset.symbol)) { i.value = i.dataset.symbol; i.dispatchEvent(new Event('input')); }
+  });
+});
+
+let deferredPrompt;
+const installBtn = document.getElementById('installBtn');
+
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredPrompt = e;
+  installBtn.style.display = 'inline-block';
+});
+
+installBtn.addEventListener('click', async ()=>{
+  if (!deferredPrompt) return;
+  deferredPrompt.prompt();
+  const choice = await deferredPrompt.userChoice;
+  deferredPrompt = null;
+  installBtn.style.display = 'none';
+});
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', async ()=>{
+    try {
+      const reg = await navigator.serviceWorker.register('sw.js');
+    } catch (err) {
+    }
+  });
+}
+</script>
+</body>
+</html>
